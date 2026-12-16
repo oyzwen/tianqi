@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <meta name="description" content="简洁美观的全球实时天气查询网站，支持中文、拼音与英文城市及区县搜索，适配手机、平板与桌面端。" />
+  <title>趣云天气 · 全球实时天气查询</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2367e8f9'/%3E%3Cstop offset='48%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%232563eb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='13' fill='url(%23g)'/%3E%3Ccircle cx='28' cy='26' r='10' fill='%23fde047'/%3E%3Cpath d='M22 44h22a8 8 0 0 0 1.4-15.88A11 11 0 0 0 24.5 25a9.5 9.5 0 0 0-2.5 19Z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <script>
+    // 自动计算站点基准路径并恢复 404.html 转发的城市路径（兼容根域名、多级路径与 GitHub Pages 子路径）
+    (function () {
+      if (location.protocol !== 'file:') {
+        var baseHref = '/';
+        var savedBase = sessionStorage.getItem('tq_spa_base');
+        if (savedBase) {
+          baseHref = savedBase;
+          sessionStorage.removeItem('tq_spa_base');
+        } else if (location.hostname.endsWith('.github.io')) {
+          var segs = location.pathname.split('/').filter(Boolean);
+          if (segs.length >= 1) {
+            baseHref = '/' + segs[0] + '/';
+          }
+        }
+        var baseEl = document.createElement('base');
+        baseEl.href = baseHref;
+        document.head.appendChild(baseEl);
+      }
+
+      var redirect = sessionStorage.getItem('tq_spa_redirect');
+      if (redirect) {
+        sessionStorage.removeItem('tq_spa_redirect');
+        try {
+          history.replaceState(null, '', redirect);
+        } catch (_) {}
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-theme="clear-day">
+  <!-- 动态天气氛围背景 -->
+  <div class="sky-backdrop" aria-hidden="true">
+    <div class="sky-glow sky-glow-1"></div>
+    <div class="sky-glow sky-glow-2"></div>
+    <div class="sky-grain"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- 顶部导航与搜索栏 -->
+    <header class="topbar">
+      <a class="brand" href="./" id="brandHome" aria-label="返回默认首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="3 4 26 24" fill="none">
+            <circle cx="13.5" cy="12.8" r="5.8" fill="#FDE047"/>
+            <path d="M10.2 23.8h12.6a4.7 4.7 0 0 0 .8-9.33A6.5 6.5 0 0 0 11.2 13a5.5 5.5 0 0 0-1 10.8Z" fill="#fff"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">趣云天气</span>
+          <span class="brand-sub">全球实时气象</span>
+        </span>
+      </a>
+
+      <div class="search-wrap" id="searchWrap">
+        <form class="search-form" id="searchForm" autocomplete="off" role="search">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+          </span>
+          <input
+            type="text"
+            id="cityInput"
+            class="search-input"
+            placeholder="输入城市或区县（支持中文/拼音），如 北京、昆山、lanzhou..."
+            aria-label="搜索城市天气"
+            aria-autocomplete="list"
+            aria-controls="suggestList"
+            aria-expanded="false"
+            enterkeyhint="search"
+          />
+          <button type="button" id="clearInputBtn" class="icon-btn clear-btn hidden" aria-label="清空输入" title="清空">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+          <button type="submit" class="search-submit">查询</button>
+        </form>
+        <ul class="suggest-list hidden" id="suggestList" role="listbox" aria-label="城市搜索建议"></ul>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="locateBtn" class="action-btn" title="定位当前城市" aria-label="定位当前城市">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+          </svg>
+          <span class="btn-label">定位</span>
+        </button>
+
+        <button type="button" id="unitToggleBtn" class="action-btn unit-btn" title="切换温度单位" aria-label="切换摄氏度与华氏度">
+          <span id="unitLabel">°C</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 快捷城市与最近查询条 -->
+    <nav class="quick-bar" aria-label="热门城市与最近查询">
+      <div class="quick-chips" id="quickChips"></div>
+    </nav>
+
+    <!-- 状态提示条（加载/错误） -->
+    <section class="state-banner hidden" id="errorBanner" role="alert">
+      <div class="state-banner-body">
+        <div class="state-banner-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M12 8v4m0 4h.01"></path>
+          </svg>
+        </div>
+        <div class="state-banner-text">
+          <h2 id="errorTitle">未找到该城市</h2>
+          <p id="errorDesc">请检查拼写，或尝试输入城市/区县中文或拼音，例如“上海”、“昆山”或“beijing”。</p>
+        </div>
+      </div>
+      <div class="state-banner-actions">
+        <button type="button" id="retryBtn" class="pill-btn">重新加载</button>
+        <button type="button" id="fallbackBeijingBtn" class="pill-btn pill-btn-ghost">查看北京天气</button>
+      </div>
+    </section>
+
+    <!-- 主内容区域 -->
+    <main class="weather-main" id="weatherMain" aria-live="polite">
+      <!-- 顶部主天气卡片 -->
+      <section class="glass-card hero-card" id="heroCard">
+        <div class="hero-header">
+          <div class="location-row">
+            <h1 class="city-title" id="cityName">正在加载...</h1>
+            <span class="city-badge" id="cityRegion">--</span>
+            <span class="local-time hidden" id="localTime"></span>
+          </div>
+        </div>
+
+        <div class="hero-main-row">
+          <div class="hero-icon" id="currentIcon" aria-hidden="true"></div>
+          <div class="current-temp" id="currentTemp">--°</div>
+          <div class="hero-status-group">
+            <span class="hero-aqi-pill" id="aqiBadge" title="空气质量指数 (AQI)">--</span>
+            <div class="hero-status-bottom">
+              <span class="current-condition" id="currentCondition">--</span>
+              <span class="today-range" id="todayRange" title="今日最低温 / 最高温">--° / --°</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-meta-pills">
+          <span class="meta-pill" id="feelsLike">体感 --°</span>
+          <span class="meta-pill" id="heroPrecip">降水 -- mm</span>
+          <span class="meta-pill" id="heroWind">风速 -- km/h</span>
+          <span class="meta-pill" id="heroHumidity">湿度 --%</span>
+          <span class="meta-pill" id="heroUv">紫外线 --</span>
+          <span class="meta-pill" id="heroVisibility">能见度 -- km</span>
+          <span class="meta-pill" id="heroPollen">花粉 --</span>
+        </div>
+      </section>
+
+      <!-- 内容双栏 Bento 布局 -->
+      <div class="bento-grid">
+        <!-- 左主列：24小时预报 + 详情指标 -->
+        <div class="bento-primary">
+          <!-- 24 小时逐小时预报 -->
+          <section class="glass-card section-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">24 小时预报</h2>
+                <p class="section-sub" id="hourlySummary">逐小时气温趋势与降水概率</p>
+              </div>
+              <div class="scroll-controls" aria-hidden="true">
+                <button type="button" class="scroll-btn" id="hourlyPrev" tabindex="-1" title="向左滚动">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15.5 5.5 9 12l6.5 6.5"/>
+                  </svg>
+                </button>
+                <button type="button" class="scroll-btn" id="hourlyNext" tabindex="-1" title="向右滚动">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.5 5.5 17 12l-6.5 6.5"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="hourly-scroll" id="hourlyScroll">
+              <div class="hourly-inner" id="hourlyInner">
+                <div class="hourly-chart-wrap">
+                  <svg id="hourlyChart" class="hourly-chart" aria-hidden="true"></svg>
+                </div>
+                <div class="hourly-track" id="hourlyTrack" role="list"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 详细气象指标 -->
+          <section class="metrics-grid" aria-label="详细气象指标">
+            <!-- 空气质量 -->
+            <article class="glass-card metric-card">
+              <div class="metric-head">
+                <span class="metric-title">空气质量</span>
+                <span class="metric-tag" id="aqiTag">--</span>
+              </div>
+              <div class="metric-value" id="aqiValue">--</div>
+              <div class="aqi-bar">
+                <div class="aqi-bar-fill" id="aqiBarFill"></div>
+              </div>
+              <p class="metric-desc" id="aqiDesc">PM2.5 -- · PM10 --</p>
+            </article>
+
+            <!-- 花粉指数 -->
+            <article class="glass-card metric-card">
+              <div class="metric-head">
+                <span class="metric-title">花粉指数</span>
+                <span class="metric-tag" id="pollenTag">--</span>
+              </div>
+              <div class="metric-value" id="pollenVal">--</div>
+              <div class="pollen-bar">
+                <div class="pollen-bar-dot" id="pollenDot"></div>
+              </div>
+              <p class="metric-desc" id="pollenDesc">--</p>
+            </article>
+
+            <!-- 紫外线指数 -->
+            <article class="glass-card metric-card">
+              <div class="metric-head">
+                <span class="metric-title">紫外线指数</span>
+                <span class="metric-tag" id="uvTag">--</span>
+              </div>
+              <div class="metric-value" id="uvValue">--</div>
+              <div class="uv-bar">
+                <div class="uv-bar-dot" id="uvDot"></div>
+              </div>
+              <p class="metric-desc" id="uvDesc">--</p>
+            </article>
+
+            <!-- 湿度与云量 -->
+            <article class="glass-card metric-card humidity-card">
+              <div class="metric-head">
+                <span class="metric-title">相对湿度</span>
+                <span class="metric-tag" id="humidityTag">--</span>
+              </div>
+              <div class="metric-value" id="humidityVal">--%</div>
+              <div class="humidity-bar">
+                <div class="humidity-bar-fill" id="humidityBarFill"></div>
+              </div>
+              <p class="metric-desc" id="cloudDesc">云量 --%</p>
+            </article>
+
+            <!-- 风向风速 -->
+            <article class="glass-card metric-card wind-card">
+              <div class="metric-head">
+                <span class="metric-title">风力风向</span>
+                <span class="metric-tag" id="windDirLabel">--</span>
+              </div>
+              <div class="wind-body">
+                <div class="compass" aria-hidden="true">
+                  <span class="compass-n">N</span>
+                  <div class="compass-arrow" id="windArrow">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2 16 14l-4-2.4L8 14 12 2Z"/>
+                    </svg>
+                  </div>
+                </div>
+                <div class="metric-value" id="windSpeedVal">--</div>
+              </div>
+              <p class="metric-desc" id="windScaleDesc">--</p>
+            </article>
+
+            <!-- 日出日落 -->
+            <article class="glass-card metric-card sun-card">
+              <div class="metric-head">
+                <span class="metric-title">日出与日落</span>
+                <span class="metric-tag" id="daylightLen">--</span>
+              </div>
+              <div class="sun-arc-wrap">
+                <svg class="sun-arc" viewBox="0 0 210 74" aria-hidden="true">
+                  <!-- 上半段正圆太阳拱弧（从日出图标上方起笔至日落图标上方） -->
+                  <path class="sun-arc-track" d="M 36 36 A 104.6 104.6 0 0 1 174 36" />
+                  <path class="sun-arc-progress" id="sunArcProgress" d="M 36 36 A 104.6 104.6 0 0 1 174 36" />
+                  <circle class="sun-arc-dot" id="sunArcDot" cx="105" cy="10" r="4.8" />
+
+                  <!-- 左端日出图标（圆头地平线 + 实心太阳 + 4条光束 + 向上圆头箭） -->
+                  <g class="sun-end-icon" transform="translate(26, 59)">
+                    <line x1="-10.5" y1="6.5" x2="10.5" y2="6.5" stroke="#F8FAFC" stroke-width="1.8" stroke-linecap="round" />
+                    <path d="M -5.4 5.8 A 5.6 5.6 0 1 1 5.4 5.8 Z" fill="#F8FAFC" />
+                    <g stroke="#F8FAFC" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                      <line x1="-10" y1="1.2" x2="-7.8" y2="1.2" />
+                      <line x1="7.8" y1="1.2" x2="10" y2="1.2" />
+                      <line x1="-7.3" y1="-5.2" x2="-5.7" y2="-3.6" />
+                      <line x1="7.3" y1="-5.2" x2="5.7" y2="-3.6" />
+                      <path d="M 0 -7.2 V -13.2 M -2.6 -10.6 L 0 -13.2 L 2.6 -10.6" />
+                    </g>
+                  </g>
+
+                  <!-- 右端日落图标（圆头地平线 + 实心太阳 + 4条光束 + 向下圆头箭） -->
+                  <g class="sun-end-icon" transform="translate(184, 59)">
+                    <line x1="-10.5" y1="6.5" x2="10.5" y2="6.5" stroke="#F8FAFC" stroke-width="1.8" stroke-linecap="round" />
+                    <path d="M -5.4 5.8 A 5.6 5.6 0 1 1 5.4 5.8 Z" fill="#F8FAFC" />
+                    <g stroke="#F8FAFC" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                      <line x1="-10" y1="1.2" x2="-7.8" y2="1.2" />
+                      <line x1="7.8" y1="1.2" x2="10" y2="1.2" />
+                      <line x1="-7.3" y1="-5.2" x2="-5.7" y2="-3.6" />
+                      <line x1="7.3" y1="-5.2" x2="5.7" y2="-3.6" />
+                      <path d="M 0 -13.2 V -7.2 M -2.6 -9.8 L 0 -7.2 L 2.6 -9.8" />
+                    </g>
+                  </g>
+                </svg>
+              </div>
+              <div class="sun-times">
+                <span>日出 <strong id="sunriseTime">--:--</strong></span>
+                <span>日落 <strong id="sunsetTime">--:--</strong></span>
+              </div>
+            </article>
+          </section>
+        </div>
+
+        <!-- 右侧栏：未来 10 天预报 -->
+        <aside class="bento-secondary">
+          <section class="glass-card section-card daily-card">
+            <div class="section-head">
+              <div>
+                <h2 class="section-title">未来 10 天</h2>
+                <p class="section-sub">每日天气与气温变化</p>
+              </div>
+            </div>
+            <ul class="daily-list" id="dailyList"></ul>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="footer">
+      <p>
+        气象与空气质量数据由 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> 提供
+      </p>
+      <p class="footer-update" id="lastUpdated">数据待更新</p>
+    </footer>
+  </div>
+
+  <!-- 轻提示 Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>正在跳转到趣云天气...</title>
+  <script>
+    // GitHub Pages / 纯静态托管 SPA 路径重写：支持直接访问 /北京、/beijing 或 /repo/北京
+    (function () {
+      var isGhPages = location.hostname.endsWith('.github.io');
+      var segments = location.pathname.split('/').filter(Boolean);
+      var basePath = '/';
+      if (isGhPages && segments.length >= 1) {
+        basePath = '/' + segments[0] + '/';
+      }
+      var target = location.pathname + location.search + location.hash;
+      try {
+        sessionStorage.setItem('tq_spa_redirect', target);
+        sessionStorage.setItem('tq_spa_base', basePath);
+      } catch (_) {}
+      location.replace(location.origin + basePath);
+    })();
+  </script>
+</head>
+<body>
+  <p style="font-family:sans-serif;text-align:center;margin-top:40px;color:#475569;">正在为您加载城市天气...</p>
+</body>
+</html>

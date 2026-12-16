@@ -275,8 +275,7 @@ function renderWeather() {
   const isDay = current.is_day ?? 1;
   const meta = getWeatherMeta(current.weather_code, isDay);
 
-  // 动态主题与页面标题
-  document.body.dataset.theme = meta.theme;
+  // 更新页面标题（背景固定为清爽晴空蓝）
   const tempText = formatTemp(current.temperature_2m);
   document.title = `${place.name} ${tempText} · ${meta.text} | 趣云天气`;
 

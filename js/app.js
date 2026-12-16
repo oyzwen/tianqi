@@ -649,7 +649,7 @@ function renderSunArc(currentIso, sunriseIso, sunsetIso) {
   const daylight = Math.max(0, ssMin - srMin);
   const dHours = Math.floor(daylight / 60);
   const dMins = daylight % 60;
-  els.daylightLen.textContent = `白昼 ${dHours}小时${dMins}分`;
+  els.daylightLen.textContent = `昼长 ${dHours}时${dMins}分`;
 
   const progress = daylight > 0 ? Math.min(1, Math.max(0, (nowMin - srMin) / daylight)) : 0;
 

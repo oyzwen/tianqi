@@ -322,7 +322,7 @@ function renderWeather() {
   const uvVal = typeof currentUv === 'number' ? currentUv : daily.uv_index_max?.[0];
   const uvMeta = getUvMeta(uvVal);
 
-  // 底部小矩形指标行：体感 → 降水 → 风速 → 湿度 → 紫外线 → 能见度 → 花粉
+  // 底部小矩形指标行：体感 → 降水 → 风速 → 湿度 → 紫外线 → 能见度（花粉仅在中/高/很高警示时展示）
   const precip = typeof current.precipitation === 'number' ? current.precipitation.toFixed(1) : '0.0';
   els.heroPrecip.textContent = `降水 ${precip} mm`;
   els.heroWind.textContent = `风速 ${Math.round(current.wind_speed_10m ?? 0)} km/h`;
@@ -330,8 +330,14 @@ function renderWeather() {
   els.heroUv.textContent = typeof uvVal === 'number' ? `紫外线 ${uvMeta.label} · ${uvVal.toFixed(1)}` : '紫外线 暂无';
   els.heroUv.dataset.alertLevel = uvMeta.alertLevel;
   els.heroVisibility.textContent = `能见度 ${formatVisibility(current.visibility)}`;
-  els.heroPollen.textContent = `花粉 ${pollenMeta.tag} · ${pollenMeta.shortValue || pollenMeta.value}`;
-  els.heroPollen.dataset.alertLevel = pollenMeta.alertLevel;
+  const showHeroPollen = pollenMeta.alertLevel && pollenMeta.alertLevel !== 'none';
+  els.heroPollen.classList.toggle('hidden', !showHeroPollen);
+  if (showHeroPollen) {
+    els.heroPollen.textContent = `花粉 ${pollenMeta.tag} · ${pollenMeta.shortValue || pollenMeta.value}`;
+    els.heroPollen.dataset.alertLevel = pollenMeta.alertLevel;
+  } else {
+    els.heroPollen.dataset.alertLevel = 'none';
+  }
 
   // 24 小时预报
   renderHourly(current, hourly);

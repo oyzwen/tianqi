@@ -377,12 +377,12 @@ button {
 }
 
 .action-btn svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .action-btn.is-locating svg {
-  animation: spin 1s linear infinite;
+  animation: locatePulse 0.9s ease-in-out infinite;
 }
 
 .unit-btn {
@@ -1357,19 +1357,19 @@ body.is-loading .weather-main {
 }
 
 .daily-temps {
-  width: 62px;
+  width: 66px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 3px;
+  justify-content: center;
+  gap: 4px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .daily-min {
   color: var(--text-secondary);
-  text-align: right;
 }
 
 .daily-slash {
@@ -1380,8 +1380,6 @@ body.is-loading .weather-main {
 .daily-max {
   color: var(--text-primary);
   font-weight: 600;
-  text-align: right;
-  min-width: 24px;
 }
 
 /* ====== 页脚 ====== */
@@ -1445,6 +1443,17 @@ body.is-loading .weather-main {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes locatePulse {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-2px) scale(1.06);
+    opacity: 0.72;
   }
 }
 
@@ -1675,7 +1684,7 @@ body.is-loading .weather-main {
   }
 
   .daily-temps {
-    width: 58px;
+    width: 62px;
     font-size: 13.5px;
   }
 

@@ -247,12 +247,74 @@ export function getUvMeta(uv) {
   if (typeof uv !== 'number' || Number.isNaN(uv)) {
     return { label: '暂无', desc: '紫外线暂不可用', percent: 0, alertLevel: 'none' };
   }
-  const percent = Math.min(100, Math.max(2, (uv / 11) * 100));
+  const maxUv = Math.max(0, uv);
+  const percent = Math.min(100, Math.max(2, (maxUv / 11) * 100));
   if (uv < 3) return { label: '弱', desc: '无需防护', percent, alertLevel: 'none' };
   if (uv < 6) return { label: '中等', desc: '建议防晒', percent, alertLevel: 'yellow' };
   if (uv < 8) return { label: '强', desc: '注意遮阳', percent, alertLevel: 'orange' };
   if (uv < 11) return { label: '很强', desc: '减少暴晒', percent, alertLevel: 'red' };
   return { label: '极强', desc: '避免暴晒', percent, alertLevel: 'red' };
+}
+
+/**
+ * 将和风天气（QWeather）图标代码映射为对应的 WMO 代码与昼夜标志
+ */
+export function mapQWeatherIconToWmo(iconCode) {
+  const code = Number(iconCode);
+  if (code === 100) return { wmo: 0, isDay: 1 }; // 晴（白）
+  if (code === 150) return { wmo: 0, isDay: 0 }; // 晴（夜）
+  if (code === 101 || code === 102 || code === 103) return { wmo: 2, isDay: 1 }; // 多云/少云/晴间多云（白）
+  if (code === 151 || code === 152 || code === 153) return { wmo: 2, isDay: 0 }; // 多云/少云/晴间多云（夜）
+  if (code === 104) return { wmo: 3, isDay: 1 }; // 阴
+  // 雨系
+  if (code === 300 || code === 305 || code === 309 || code === 350 || code === 399) return { wmo: 61, isDay: 1 }; // 小雨/毛毛雨/阵雨
+  if (code === 301 || code === 306 || code === 314 || code === 351) return { wmo: 63, isDay: 1 }; // 中雨/强阵雨
+  if (code === 307 || code === 315) return { wmo: 65, isDay: 1 }; // 大雨
+  if (code === 308 || code === 310 || code === 311 || code === 312 || code === 316 || code === 317 || code === 318) return { wmo: 82, isDay: 1 }; // 暴雨/大暴雨/特大暴雨
+  if (code === 313) return { wmo: 66, isDay: 1 }; // 冻雨
+  // 雷暴与冰雹
+  if (code === 302 || code === 303) return { wmo: 95, isDay: 1 }; // 雷阵雨
+  if (code === 304) return { wmo: 96, isDay: 1 }; // 雷阵雨伴有冰雹
+  // 雪与雨夹雪
+  if (code === 404 || code === 405 || code === 406 || code === 456) return { wmo: 56, isDay: 1 }; // 雨夹雪/阵雨夹雪
+  if (code === 400 || code === 407 || code === 457 || code === 499) return { wmo: 71, isDay: 1 }; // 小雪/阵雪
+  if (code === 401 || code === 408) return { wmo: 73, isDay: 1 }; // 中雪
+  if (code === 402 || code === 409) return { wmo: 75, isDay: 1 }; // 大雪
+  if (code === 403 || code === 410) return { wmo: 86, isDay: 1 }; // 暴雪
+  // 雾、霾、沙尘
+  if (code >= 500 && code <= 515) return { wmo: 45, isDay: 1 };
+  return { wmo: 2, isDay: 1 };
+}
+
+/**
+ * 按中国国家标准《环境空气质量指数（AQI）技术规定（试行）》（HJ 633-2012）
+ * 根据实况污染物浓度（μg/m³，CO 为 mg/m³）计算中国国标 AQI
+ */
+function calcSubIaq(val, bp) {
+  if (typeof val !== 'number' || Number.isNaN(val) || val < 0) return null;
+  const iaqi = [0, 50, 100, 150, 200, 300, 400, 500];
+  if (val >= bp[bp.length - 1]) return 500;
+  for (let i = 0; i < bp.length - 1; i++) {
+    if (val >= bp[i] && val <= bp[i + 1]) {
+      return ((iaqi[i + 1] - iaqi[i]) / (bp[i + 1] - bp[i])) * (val - bp[i]) + iaqi[i];
+    }
+  }
+  return null;
+}
+
+export function calcChinaAqi({ pm25, pm10, o3, no2, so2, co } = {}) {
+  const subs = [
+    calcSubIaq(pm25, [0, 35, 75, 115, 150, 250, 350, 500]),
+    calcSubIaq(pm10, [0, 50, 150, 250, 350, 420, 500, 600]),
+    calcSubIaq(o3, [0, 160, 200, 300, 400, 800, 1000, 1200]),
+    calcSubIaq(no2, [0, 100, 200, 700, 1200, 2340, 3090, 3840]),
+    calcSubIaq(so2, [0, 150, 500, 650, 800, 1600, 2100, 2620]),
+    // Open-Meteo CO 单位为 μg/m³，转换为 mg/m³（÷1000）
+    calcSubIaq(typeof co === 'number' ? co / 1000 : null, [0, 5, 10, 35, 60, 90, 120, 150])
+  ].filter((v) => typeof v === 'number' && !Number.isNaN(v));
+
+  if (!subs.length) return null;
+  return Math.round(Math.max(...subs));
 }
 
 export function getHumidityMeta(rh) {

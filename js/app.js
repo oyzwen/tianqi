@@ -106,6 +106,7 @@ const els = {
   sunriseTime: $('sunriseTime'),
   sunsetTime: $('sunsetTime'),
   dailyList: $('dailyList'),
+  dataProviderLink: $('dataProviderLink'),
   lastUpdated: $('lastUpdated'),
   toast: $('toast')
 };
@@ -274,10 +275,11 @@ function renderWeather() {
 
   const isDay = current.is_day ?? 1;
   const meta = getWeatherMeta(current.weather_code, isDay);
+  const conditionText = current.weather_text || meta.text;
 
   // 更新页面标题（背景固定为清爽晴空蓝）
   const tempText = formatTemp(current.temperature_2m);
-  document.title = `${place.name} ${tempText} · ${meta.text} | 趣云天气`;
+  document.title = `${place.name} ${tempText} · ${conditionText} | 趣云天气`;
 
   // Hero 主区域
   els.cityName.textContent = place.name;
@@ -291,7 +293,7 @@ function renderWeather() {
   }
   els.currentIcon.innerHTML = getWeatherSvg(current.weather_code, isDay);
   els.currentTemp.textContent = tempText;
-  els.currentCondition.textContent = meta.text;
+  els.currentCondition.textContent = conditionText;
 
   const todayMax = daily.temperature_2m_max?.[0];
   const todayMin = daily.temperature_2m_min?.[0];
@@ -340,7 +342,11 @@ function renderWeather() {
   // 详细气象指标
   renderMetrics(current, hourly, daily, { aqiVal, pm25, pm10, aqiMeta }, { uvVal, uvMeta }, pollenMeta);
 
-  // 更新时间与快捷条
+  // 数据源与更新时间
+  if (els.dataProviderLink && bundle.provider) {
+    els.dataProviderLink.textContent = bundle.provider;
+    els.dataProviderLink.href = bundle.providerUrl || 'https://open-meteo.com/';
+  }
   const hh = String(fetchedAt.getHours()).padStart(2, '0');
   const mm = String(fetchedAt.getMinutes()).padStart(2, '0');
   els.lastUpdated.textContent = `已于 ${hh}:${mm} 更新`;
@@ -535,6 +541,7 @@ function renderHourlySvgChart(slice) {
 function renderDaily(daily) {
   const times = daily.time || [];
   const codes = daily.weather_code || [];
+  const texts = daily.weather_text || [];
   const maxList = daily.temperature_2m_max || [];
   const minList = daily.temperature_2m_min || [];
   const pops = daily.precipitation_probability_max || [];
@@ -555,7 +562,7 @@ function renderDaily(daily) {
       const dMax = maxList[idx];
       const pop = pops[idx] ?? 0;
       const [, m, d] = dateStr.split('-');
-      const condText = getWeatherMeta(codes[idx], 1).text;
+      const condText = texts[idx] || getWeatherMeta(codes[idx], 1).text;
       const popHtml = pop >= 15 ? `${dropIcon}<span>${Math.round(pop)}%</span>` : '';
 
       return `
@@ -708,7 +715,10 @@ async function loadPlaceWeather(place, { syncUrl = true, replaceUrl = false, for
   hideError();
 
   try {
-    const bundle = await fetchWeatherBundle(place.latitude, place.longitude, { forceRefresh });
+    const bundle = await fetchWeatherBundle(place.latitude, place.longitude, {
+      isChina: isChinaPlace(place, place.timezone),
+      forceRefresh
+    });
     if (seq !== state.loadSeq) return;
 
     state.currentPlace = place;
